@@ -8,6 +8,12 @@ import {
   handleSaveCustomHarness,
   handleDeleteCustomHarness,
 } from "./e2eBridgeCustomHarnesses.ts";
+import {
+  handleGetThreadBoard,
+  resetMockThreadBoard,
+  seedMockThreadBoard,
+  setMockThreadBoardCard,
+} from "./e2eBridgeThreadBoard.ts";
 
 import { relayClient } from "@/shared/api/relayClient";
 import type { ConnectionState } from "@/shared/api/relayClientShared";
@@ -1000,6 +1006,18 @@ declare global {
       command: string;
       payload: unknown;
     }>;
+    /**
+     * Seed thread board placements so a spec can screenshot a board that is
+     * already in use rather than one where every card still sits in Backlog.
+     */
+    __BUZZ_E2E_SEED_THREAD_BOARD__?: (
+      channelId: string,
+      seeds: ReadonlyArray<{
+        threadId: string;
+        column: string;
+        position: number;
+      }>,
+    ) => void;
     __BUZZ_E2E_WEBVIEW_ZOOM__?: number;
     __BUZZ_E2E_HAS_MOCK_LIVE_SUBSCRIPTION__?: (input: {
       channelName: string;
@@ -9400,8 +9418,10 @@ export function maybeInstallE2eTauriMocks() {
   resetMockPersonaCatalogEvents(config);
   resetMockSaveSubscriptions(config);
   resetMockPendingCommunityDeepLinks(config);
+  resetMockThreadBoard();
   mockWebsocketSendMutexWedged = false;
   mockWindows("main");
+  window.__BUZZ_E2E_SEED_THREAD_BOARD__ = seedMockThreadBoard;
   window.__BUZZ_E2E_COMMANDS__ = [];
   window.__BUZZ_E2E_COMMAND_PAYLOADS__ = [];
   window.__BUZZ_E2E_COMMAND_LOG__ = [];
@@ -11092,6 +11112,14 @@ export function maybeInstallE2eTauriMocks() {
         return handleSearchMessages(
           payload as Parameters<typeof handleSearchMessages>[0],
           activeConfig,
+        );
+      case "get_thread_board":
+        return handleGetThreadBoard(
+          (payload as Parameters<typeof handleGetThreadBoard>[0]) ?? {},
+        );
+      case "set_thread_board_card":
+        return setMockThreadBoardCard(
+          (payload as Parameters<typeof setMockThreadBoardCard>[0]) ?? {},
         );
       case "get_forum_posts":
         return handleGetForumPosts(

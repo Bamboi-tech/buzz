@@ -1,6 +1,8 @@
 import { LogIn } from "lucide-react";
 import type * as React from "react";
 
+import { ChannelBoardToggle } from "@/features/board/ui/ChannelBoardToggle";
+import { isBoardViewAvailable } from "@/features/board/useChannelBoardView";
 import { ChatHeader } from "@/features/chat/ui/ChatHeader";
 import type { EphemeralChannelDisplay } from "@/features/channels/lib/ephemeralChannel";
 import type { ActiveDmHeaderParticipant } from "@/features/channels/useActiveChannelHeader";
@@ -72,6 +74,8 @@ export function ChannelScreenHeader({
     !activeChannel.archivedAt &&
     onJoinChannel;
 
+  const showBoardToggle = isBoardViewAvailable(activeChannel);
+
   const actions = activeChannel ? (
     showJoinButton ? (
       <Button
@@ -84,15 +88,18 @@ export function ChannelScreenHeader({
         {isJoining ? "Joining…" : "Join"}
       </Button>
     ) : (
-      <ChannelMembersBar
-        channel={activeChannel}
-        currentPubkey={currentPubkey}
-        isAddBotOpen={isAddBotOpen}
-        onAddBotOpenChange={onAddBotOpenChange}
-        onManageChannel={onManageChannel}
-        onToggleMembers={onToggleMembers}
-        variant={actionsVariant}
-      />
+      <div className="flex min-w-0 items-center gap-1">
+        {showBoardToggle ? <ChannelBoardToggle /> : null}
+        <ChannelMembersBar
+          channel={activeChannel}
+          currentPubkey={currentPubkey}
+          isAddBotOpen={isAddBotOpen}
+          onAddBotOpenChange={onAddBotOpenChange}
+          onManageChannel={onManageChannel}
+          onToggleMembers={onToggleMembers}
+          variant={actionsVariant}
+        />
+      </div>
     )
   ) : null;
 

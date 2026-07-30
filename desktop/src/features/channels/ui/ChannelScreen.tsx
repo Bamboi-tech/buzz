@@ -15,6 +15,8 @@ import {
   MSG_PREFIX,
   THREAD_PREFIX,
 } from "@/features/channels/readState/readStateFormat";
+import { useChannelBoardView } from "@/features/board/useChannelBoardView";
+import { ChannelBoardContent } from "@/features/board/ui/ChannelBoardContent";
 import { ChannelScreenEmptyState } from "@/features/channels/ui/ChannelScreenEmptyState";
 import { ChannelScreenHeader } from "@/features/channels/ui/ChannelScreenHeader";
 import { ChannelPane } from "@/features/channels/ui/ChannelScreenLazyViews";
@@ -706,6 +708,11 @@ export function ChannelScreen({
     isNarrowPanelViewport &&
     activeChannel?.channelType !== "forum" &&
     hasAuxiliaryPanel;
+  const { showBoardView, openThreadFromBoard } = useChannelBoardView(
+    activeChannel,
+    timelineMessages,
+    handleOpenThreadAndCloseAgentSession,
+  );
   const shouldCompactHeaderActions =
     hasAuxiliaryPanel &&
     channelContentWidthPx > 0 &&
@@ -806,7 +813,14 @@ export function ChannelScreen({
           ref={channelContentRef}
         >
           {activeChannel ? (
-            activeChannel.channelType === "forum" ? (
+            showBoardView ? (
+              <ChannelBoardContent
+                channel={activeChannel}
+                header={channelHeader}
+                messages={timelineMessages}
+                onOpenThread={openThreadFromBoard}
+              />
+            ) : activeChannel.channelType === "forum" ? (
               <ForumChannelContent
                 canResetPanelWidth={canResetThreadPanelWidth}
                 channel={activeChannel}
