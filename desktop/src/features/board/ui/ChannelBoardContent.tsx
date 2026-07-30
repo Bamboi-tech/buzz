@@ -11,6 +11,23 @@ import type { ThreadBoardMove } from "@/features/board/ui/ThreadBoardView";
 import { buildMainTimelineEntries } from "@/features/messages/lib/threadPanel";
 import type { TimelineMessage } from "@/features/messages/types";
 import type { Channel } from "@/shared/api/types";
+import {
+  KIND_HUDDLE_STARTED,
+  KIND_SYSTEM_MESSAGE,
+} from "@/shared/constants/kinds";
+
+/**
+ * Kinds that are channel events rather than something a person can triage.
+ *
+ * A join notice or a huddle-started marker is a fact about the channel, not a
+ * unit of work, and the timeline renders them as chrome rather than as messages.
+ * On a board they arrive as full cards — a raw `member_joined` JSON blob sitting
+ * in Backlog next to real threads — so they are filtered here.
+ */
+const NON_CARD_KINDS: ReadonlySet<number> = new Set([
+  KIND_SYSTEM_MESSAGE,
+  KIND_HUDDLE_STARTED,
+]);
 
 /**
  * Turn the channel timeline into board cards.
@@ -23,16 +40,20 @@ import type { Channel } from "@/shared/api/types";
 export function buildBoardThreads(
   messages: readonly TimelineMessage[],
 ): BoardThread[] {
-  return buildMainTimelineEntries([...messages]).map(
-    ({ message, summary }) => ({
-      id: message.id,
-      pubkey: message.pubkey ?? "",
-      content: message.body,
-      createdAt: message.createdAt,
-      replyCount: summary?.replyCount ?? 0,
-      lastReplyAt: summary?.lastReplyAt ?? null,
-      author: message.author,
-    }),
+  return (
+    buildMainTimelineEntries([...messages])
+      // `kind` is optional on TimelineMessage (optimistic rows are created before
+      // the event exists), and an unsent row is a real message the moment it lands.
+      .filter(({ message }) => !NON_CARD_KINDS.has(message.kind ?? -1))
+      .map(({ message, summary }) => ({
+        id: message.id,
+        pubkey: message.pubkey ?? "",
+        content: message.body,
+        createdAt: message.createdAt,
+        replyCount: summary?.replyCount ?? 0,
+        lastReplyAt: summary?.lastReplyAt ?? null,
+        author: message.author,
+      }))
   );
 }
 

@@ -17,6 +17,7 @@ import type {
   BoardColumnView,
 } from "@/features/board/lib/threadBoard";
 import { resolveDrop } from "@/features/board/lib/threadBoard";
+import { channelChrome } from "@/shared/layout/chromeLayout";
 import { cn } from "@/shared/lib/cn";
 
 type DndCardData = { type: "board-card"; cardId: string; columnId: string };
@@ -83,6 +84,8 @@ function DraggableCard({
   return (
     <div
       className={cn("touch-none", isDragging && "opacity-30")}
+      data-testid="board-card"
+      data-thread-id={card.id}
       ref={setNodeRef}
       {...attributes}
       {...listeners}
@@ -116,7 +119,11 @@ function BoardColumnBody({
   });
 
   return (
-    <div className="flex min-h-0 w-64 shrink-0 flex-col">
+    // `flex-1 basis-0` with a floor rather than a fixed width: five fixed 16rem
+    // columns overflow a normal window once the sidebar is accounted for, which
+    // pushed Done off screen behind a horizontal scrollbar. Columns now share
+    // the available width and only start scrolling below the floor.
+    <div className="flex min-h-0 min-w-44 flex-1 basis-0 flex-col">
       <div className="mb-2 flex items-center gap-1.5 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
         <span>{column.title}</span>
         <span className="text-muted-foreground/60">{column.cards.length}</span>
@@ -160,6 +167,11 @@ export function ThreadBoardView({
   emptyMessage?: string;
 }) {
   const [activeCard, setActiveCard] = React.useState<BoardCard | null>(null);
+  // Columns are width-flexible, so a fixed-width overlay is wider than its own
+  // column at most window sizes and hangs over the neighbour it is not going to.
+  // Matching the card it was lifted from keeps the drag reading as one object
+  // moving rather than a second, larger card appearing.
+  const [activeWidthPx, setActiveWidthPx] = React.useState<number | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
@@ -177,6 +189,7 @@ export function ThreadBoardView({
         .flatMap((column) => column.cards)
         .find((candidate) => candidate.id === cardId);
       setActiveCard(card ?? null);
+      setActiveWidthPx(event.active.rect.current.initial?.width ?? null);
     },
     [columns],
   );
@@ -184,6 +197,7 @@ export function ThreadBoardView({
   const handleDragEnd = React.useCallback(
     (event: DragEndEvent) => {
       setActiveCard(null);
+      setActiveWidthPx(null);
       const { active, over } = event;
       if (!over) return;
 
@@ -215,7 +229,18 @@ export function ThreadBoardView({
       onDragStart={handleDragStart}
       sensors={sensors}
     >
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {/*
+        A stream channel's header is transparent chrome overlaid on the content
+        area, so content that does not clear it renders underneath the channel
+        title and its action buttons. `channelChrome.contentPadding` is the same
+        measured offset ForumView uses.
+      */}
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overflow-hidden",
+          channelChrome.contentPadding,
+        )}
+      >
         {cardCount === 0 && emptyMessage ? (
           <div className="px-4 pb-2 text-sm text-muted-foreground">
             {emptyMessage}
@@ -236,7 +261,7 @@ export function ThreadBoardView({
       </div>
       <DragOverlay>
         {activeCard ? (
-          <div className="w-64">
+          <div style={activeWidthPx ? { width: activeWidthPx } : undefined}>
             <CardBody card={activeCard} isOverlay />
           </div>
         ) : null}
